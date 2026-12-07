@@ -11,7 +11,9 @@ import {
   addMinutes,
   differenceInMilliseconds,
   endOfDay,
+  format,
   parseISO,
+  roundToNearestMinutes,
   startOfDay,
   subHours,
   subMinutes,
@@ -27,11 +29,13 @@ import React, {
   useRef,
   useState,
 } from 'react';
+import { Modal } from 'react-responsive-modal';
 import { useNavigate } from 'react-router-dom';
 import { toast } from 'react-toastify';
 
 import type { ProminentCondition } from '../Timeline/helpers/getMostProminentConditions';
 
+import { deleteTagsInRange } from '../../api/tags';
 import { ROUTE_PARTS } from '../../App';
 import {
   type AutoTagEventInfoDto,
@@ -52,7 +56,9 @@ import {
 import { getOverlappingAutoTagNotes } from '../../helpers/get-overlapping-auto-tag-notes';
 import { isApproxEqual } from '../../helpers/is-approx-equal';
 import { type TagName } from '../../types/types';
+import Button, { ButtonVariant } from '../Button/Button';
 import { GrowAutoTagsModal } from '../GrowAutoTagsModal/GrowAutoTagsModal';
+import { cutEventsOutOfRange } from '../Timeline/helpers/cutEventsOutOfRange';
 import { prepareEvents, type PreparedEvent } from '../Timeline/helpers/prepareEvents';
 import Timeline from '../Timeline/Timeline';
 import { TimelineType } from '../Timeline/Timeline.types';
@@ -90,6 +96,14 @@ const TIMELINE_BORDER_HEIGHT = 1;
 /** Quarter-hour grid, the same spacing the timelines draw their minor ticks at. */
 const SNAP_GRID_MS = 15 * 60 * 1000;
 
+interface PendingRangeDelete {
+  startedAt: Date;
+  endedAt: Date;
+  deletedCount: number;
+  shortenedCount: number;
+  splitCount: number;
+}
+
 /** Shared empty array, so timelines without events keep a stable prop identity across renders. */
 const NO_EVENTS: PreparedEvent[] = [];
 
@@ -111,6 +125,7 @@ export const TimelinesViewer: FC<TimelinesViewerProps> = ({
 
   const [activeSelectionTimeline, setActiveSelectionTimeline] = useState<string | null>(null);
   const [isGrowAutoTagsOpen, setIsGrowAutoTagsOpen] = useState(false);
+  const [pendingRangeDelete, setPendingRangeDelete] = useState<PendingRangeDelete | null>(null);
   const allEvents = useMemo(
     () => timelinesWithEvents?.flatMap((timelineWithEvents) => timelineWithEvents.events),
     [timelinesWithEvents]
@@ -726,6 +741,125 @@ export const TimelinesViewer: FC<TimelinesViewerProps> = ({
     [viewDate, queryClient, updateTag, refetchTimelinesWithEvents]
   );
 
+  const clearSelection = useCallback(() => {
+    setSelectionStartPercent(null);
+    setSelectionEndPercent(null);
+    setSelectionMovePercent(null);
+    setActiveSelectionTimeline(null);
+  }, []);
+
+  // Plain numbers, so the memo below does not rerun on every render for a fresh Date object
+  const selectionStartMs = selectionStartTime.getTime();
+  const selectionEndMs = selectionEndTime.getTime();
+
+  // A finished drag selection on a tag timeline, with no tag bars selected: that is what Delete
+  // clears. Selected tag bars take precedence, the tag timeline deletes those itself.
+  const tagSelectionRange = useMemo(() => {
+    if (selectionStartPercent === null || selectionEndPercent === null) return null;
+    if (selectedEventIds.length) return null;
+    const timeline = timelinesWithEvents?.find((t) => t.id === activeSelectionTimeline);
+    if (timeline?.type !== TimelineType.Tag) return null;
+    const startMs = Math.min(selectionStartMs, selectionEndMs);
+    const endMs = Math.max(selectionStartMs, selectionEndMs);
+    if (endMs <= startMs) return null;
+    return { startMs, endMs, events: timeline.events };
+  }, [
+    selectionStartPercent,
+    selectionEndPercent,
+    selectedEventIds,
+    timelinesWithEvents,
+    activeSelectionTimeline,
+    selectionStartMs,
+    selectionEndMs,
+  ]);
+
+  useEffect(() => {
+    if (!tagSelectionRange || pendingRangeDelete) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      // Only Delete: the tag search below the selection has focus, and Backspace is for typing
+      if (e.key !== 'Delete') return;
+      const activeEl = document.activeElement as HTMLElement | null;
+      if (
+        activeEl &&
+        (activeEl.tagName === 'INPUT' ||
+          activeEl.tagName === 'TEXTAREA' ||
+          activeEl.isContentEditable)
+      ) {
+        // The selection tooltip focuses its tag search straight away, so Delete still counts
+        // there as long as nothing has been typed into it
+        const isEmptySelectionSearch =
+          activeEl instanceof HTMLInputElement &&
+          !activeEl.value &&
+          !!activeEl.closest('.c-timeline__selection__tooltip--ended');
+        if (!isEmptySelectionSearch) return;
+      }
+      const { startMs, endMs, events } = tagSelectionRange;
+      const { deletedCount, shortenedCount, splitCount } = cutEventsOutOfRange(
+        events,
+        startMs,
+        endMs
+      );
+      e.preventDefault();
+      if (!deletedCount && !shortenedCount && !splitCount) {
+        toast('There are no tags in the selection', { type: 'info' });
+        return;
+      }
+      setPendingRangeDelete({
+        startedAt: new Date(startMs),
+        endedAt: new Date(endMs),
+        deletedCount,
+        shortenedCount,
+        splitCount,
+      });
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [tagSelectionRange, pendingRangeDelete]);
+
+  const handleConfirmRangeDelete = useCallback(async () => {
+    if (!pendingRangeDelete) return;
+    const { startedAt, endedAt } = pendingRangeDelete;
+    setPendingRangeDelete(null);
+    clearSelection();
+
+    const queryKey = timelinesControllerFindAllEventsQueryKey({
+      query: {
+        startedAt: startOfDay(viewDate).toISOString(),
+        endedAt: endOfDay(viewDate).toISOString(),
+      },
+    });
+
+    // Cancel any in-flight refetches so they don't overwrite the optimistic update
+    await queryClient.cancelQueries({ queryKey });
+
+    // Snapshot the current data for rollback on error
+    const previousData =
+      queryClient.getQueryData<TimelinesControllerFindAllEventsResponse>(queryKey);
+
+    // Cut the range out of the tag timelines right away, the same way the api will
+    queryClient.setQueryData<TimelinesControllerFindAllEventsResponse>(queryKey, (old) =>
+      old?.map((timeline) =>
+        timeline.type === TimelineType.Tag
+          ? {
+              ...timeline,
+              events: cutEventsOutOfRange(timeline.events, startedAt.getTime(), endedAt.getTime())
+                .events,
+            }
+          : timeline
+      )
+    );
+
+    try {
+      await deleteTagsInRange(startedAt.toISOString(), endedAt.toISOString());
+      await refetchTimelinesWithEvents();
+      toast('Tags in the selection were deleted', { type: 'success' });
+    } catch {
+      // Roll back the optimistic update if the delete failed
+      queryClient.setQueryData(queryKey, previousData);
+      toast('Tags in the selection could not be deleted', { type: 'error' });
+    }
+  }, [pendingRangeDelete, clearSelection, viewDate, queryClient, refetchTimelinesWithEvents]);
+
   const handleSetSelectedEventIds = useCallback(
     (eventIds: string[], timeline: TimelineDto) =>
       setSelectedTimelineAndEvent({
@@ -1021,6 +1155,52 @@ export const TimelinesViewer: FC<TimelinesViewerProps> = ({
       />
       {renderTimelines}
 
+      <Modal
+        open={!!pendingRangeDelete}
+        onClose={() => setPendingRangeDelete(null)}
+        classNames={{ modal: 'c-delete-range-modal', closeButton: 'c-button c-button--small' }}
+      >
+        <h3>Delete tags in selection</h3>
+        {pendingRangeDelete && (
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              handleConfirmRangeDelete();
+            }}
+          >
+            <p className="mt-4">
+              Delete all tags between{' '}
+              <b>{format(roundToNearestMinutes(pendingRangeDelete.startedAt), 'HH:mm')}</b> and{' '}
+              <b>{format(roundToNearestMinutes(pendingRangeDelete.endedAt), 'HH:mm')}</b>?
+            </p>
+            <ul className="mt-2 list-disc pl-6">
+              {!!pendingRangeDelete.deletedCount && (
+                <li>{pluralizeTags(pendingRangeDelete.deletedCount)} will be deleted</li>
+              )}
+              {!!pendingRangeDelete.shortenedCount && (
+                <li>{pluralizeTags(pendingRangeDelete.shortenedCount)} will be shortened</li>
+              )}
+              {!!pendingRangeDelete.splitCount && (
+                <li>{pluralizeTags(pendingRangeDelete.splitCount)} will be split in two</li>
+              )}
+            </ul>
+            <p className="mt-2">This cannot be undone.</p>
+            <div className="flex flex-row justify-end gap-2 mt-6">
+              <Button
+                type="button"
+                onClick={() => setPendingRangeDelete(null)}
+                variant={ButtonVariant.Secondary}
+              >
+                Cancel
+              </Button>
+              <Button type="submit" variant={ButtonVariant.Primary}>
+                Delete
+              </Button>
+            </div>
+          </form>
+        )}
+      </Modal>
+
       <GrowAutoTagsModal
         open={isGrowAutoTagsOpen}
         onClose={() => setIsGrowAutoTagsOpen(false)}
@@ -1031,3 +1211,7 @@ export const TimelinesViewer: FC<TimelinesViewerProps> = ({
     </div>
   );
 };
+
+function pluralizeTags(count: number): string {
+  return count === 1 ? '1 tag' : `${count} tags`;
+}

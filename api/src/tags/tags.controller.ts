@@ -1,4 +1,14 @@
-import { Controller, Get, Post, Body, Query, Delete, Param, Patch } from '@nestjs/common';
+import {
+  BadRequestException,
+  Controller,
+  Get,
+  Post,
+  Body,
+  Query,
+  Delete,
+  Param,
+  Patch,
+} from '@nestjs/common';
 import { ApiOkResponse, ApiQuery, ApiTags } from '@nestjs/swagger';
 import { endOfDay, startOfDay } from 'date-fns';
 
@@ -46,6 +56,35 @@ export class TagsController {
     @Query('endedAt') endedAt: string
   ): Promise<Tag[]> {
     return this.tagsService.findAll(startedAt, endedAt);
+  }
+
+  @ApiOkResponse({
+    description:
+      'Delete the tags in a time range: tags inside it are deleted, tags partly inside it are shortened',
+  })
+  @Delete()
+  @ApiQuery({
+    type: 'string',
+    name: 'startedAt',
+    required: true,
+    example: startOfDay(new Date()).toISOString(),
+  })
+  @ApiQuery({
+    type: 'string',
+    name: 'endedAt',
+    required: true,
+    example: endOfDay(new Date()).toISOString(),
+  })
+  removeRange(@Query('startedAt') startedAt: string, @Query('endedAt') endedAt: string) {
+    const start = new Date(startedAt);
+    const end = new Date(endedAt);
+    if (!startedAt || !endedAt || isNaN(start.getTime()) || isNaN(end.getTime())) {
+      throw new BadRequestException('startedAt and endedAt must be valid dates');
+    }
+    if (start >= end) {
+      throw new BadRequestException('startedAt must be before endedAt');
+    }
+    return this.tagsService.removeRange(start.toISOString(), end.toISOString());
   }
 
   @Get(':id')

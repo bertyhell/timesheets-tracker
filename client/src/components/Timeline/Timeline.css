@@ -187,3 +187,7 @@
     min-width: 18rem;
   }
 }
+
+.c-delete-range-modal {
+  min-width: 420px;
+}

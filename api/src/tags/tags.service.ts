@@ -1,3 +1,5 @@
+import type { DatabaseSync } from 'node:sqlite';
+
 import { Inject, Injectable } from '@nestjs/common';
 import { max, min } from 'date-fns';
 import { unflatten } from 'nested-objects-util';
@@ -103,51 +105,7 @@ export class TagsService {
       }
 
       // ── Pass 2: cut all remaining overlaps (different tagName or note) ────
-      const remainingOverlaps = findOverlappingTags(db, {
-        startedAt: effectiveStart.toISOString(),
-        endedAt: effectiveEnd.toISOString(),
-      });
-
-      for (const existing of remainingOverlaps) {
-        const existingStart = new Date(existing.startedAt);
-        const existingEnd = new Date(existing.endedAt);
-
-        const coversLeft = existingStart < effectiveStart;
-        const coversRight = existingEnd > effectiveEnd;
-
-        if (coversLeft && coversRight) {
-          // New tag sits entirely inside the old one → split old tag in two
-          updateTagTime(
-            db,
-            { startedAt: existing.startedAt, endedAt: effectiveStart.toISOString() },
-            { id: existing.id }
-          );
-          createTag(db, {
-            id: uuid(),
-            tagNameId: existing.tagNameId,
-            startedAt: effectiveEnd.toISOString(),
-            endedAt: existing.endedAt,
-            note: existing.note,
-          });
-        } else if (!coversLeft && !coversRight) {
-          // Old tag sits entirely inside new tag → delete it
-          deleteTag(db, { id: existing.id });
-        } else if (coversLeft) {
-          // Old tag starts before new tag, ends inside → trim its right side
-          updateTagTime(
-            db,
-            { startedAt: existing.startedAt, endedAt: effectiveStart.toISOString() },
-            { id: existing.id }
-          );
-        } else {
-          // Old tag starts inside new tag, ends after → trim its left side
-          updateTagTime(
-            db,
-            { startedAt: effectiveEnd.toISOString(), endedAt: existing.endedAt },
-            { id: existing.id }
-          );
-        }
-      }
+      cutTagsOutOfRange(db, effectiveStart, effectiveEnd);
 
       // ── Create the new (possibly merged) tag ─────────────────────────────
       id = uuid();
@@ -217,6 +175,33 @@ export class TagsService {
     }
   }
 
+  /**
+   * Clears every tag out of a time range: tags inside it are deleted, tags that stick out on one
+   * side are shortened, and a tag that covers the whole range is split around it.
+   */
+  async removeRange(startedAt: string, endedAt: string): Promise<void> {
+    const db = this.databaseService.getDb();
+    try {
+      db.exec('BEGIN');
+      try {
+        // A range snapped to a tag edge can come out a millisecond off, which would leave a sliver
+        // of the tag behind, so leftovers shorter than a second go too.
+        cutTagsOutOfRange(db, new Date(startedAt), new Date(endedAt), MIN_REMNANT_MS);
+        db.exec('COMMIT');
+      } catch (err) {
+        db.exec('ROLLBACK');
+        throw err;
+      }
+    } catch (err) {
+      const error = new CustomError('Failed to delete tags in a time range', err, {
+        startedAt,
+        endedAt,
+      });
+      console.error(error);
+      throw error;
+    }
+  }
+
   async remove(id: string): Promise<void> {
     try {
       await deleteTag(this.databaseService.getDb(), { id });
@@ -224,6 +209,63 @@ export class TagsService {
       const error = new CustomError('Failed to delete tag entry from the database', err, { id });
       console.error(error);
       throw error;
+    }
+  }
+}
+
+/** Leftover pieces shorter than this are deleted rather than kept when a range is cleared. */
+const MIN_REMNANT_MS = 1000;
+
+/**
+ * Makes room for the range `start`–`end` by deleting, trimming or splitting every tag that overlaps
+ * it. A piece left over outside the range is dropped when it is shorter than `minRemnantMs`.
+ */
+function cutTagsOutOfRange(db: DatabaseSync, start: Date, end: Date, minRemnantMs = 0): void {
+  const overlapping = findOverlappingTags(db, {
+    startedAt: start.toISOString(),
+    endedAt: end.toISOString(),
+  });
+
+  for (const existing of overlapping) {
+    const existingStart = new Date(existing.startedAt);
+    const existingEnd = new Date(existing.endedAt);
+
+    const leftRemnantMs = start.getTime() - existingStart.getTime();
+    const rightRemnantMs = existingEnd.getTime() - end.getTime();
+    const keepsLeft = leftRemnantMs > 0 && leftRemnantMs >= minRemnantMs;
+    const keepsRight = rightRemnantMs > 0 && rightRemnantMs >= minRemnantMs;
+
+    if (keepsLeft && keepsRight) {
+      // The range sits entirely inside the tag → split the tag in two
+      updateTagTime(
+        db,
+        { startedAt: existing.startedAt, endedAt: start.toISOString() },
+        { id: existing.id }
+      );
+      createTag(db, {
+        id: uuid(),
+        tagNameId: existing.tagNameId,
+        startedAt: end.toISOString(),
+        endedAt: existing.endedAt,
+        note: existing.note,
+      });
+    } else if (!keepsLeft && !keepsRight) {
+      // The tag sits entirely inside the range → delete it
+      deleteTag(db, { id: existing.id });
+    } else if (keepsLeft) {
+      // The tag starts before the range and ends inside it → trim its right side
+      updateTagTime(
+        db,
+        { startedAt: existing.startedAt, endedAt: start.toISOString() },
+        { id: existing.id }
+      );
+    } else {
+      // The tag starts inside the range and ends after it → trim its left side
+      updateTagTime(
+        db,
+        { startedAt: end.toISOString(), endedAt: existing.endedAt },
+        { id: existing.id }
+      );
     }
   }
 }

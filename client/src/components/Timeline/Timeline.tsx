@@ -275,7 +275,7 @@ function Timeline({
     setSelectedEventIds([event.id], timelineInfo);
   };
 
-  const lowerSearch = searchTerm.toLowerCase();
+  const searchWords = searchTerm.toLowerCase().split(/\s+/).filter(Boolean);
 
   const handleTitleContextMenu = (e: MouseEvent) => {
     e.preventDefault();
@@ -579,7 +579,7 @@ function Timeline({
 
             const { label, color, textColor, timeRange } = event;
             const isTagTimeline = timelineInfo.timelineType === TimelineType.Tag && !!onTagResized;
-            const isDimmed = !!lowerSearch && !event.haystack.includes(lowerSearch);
+            const isDimmed = searchWords.length > 0 && !searchWords.every((w) => event.haystack.includes(w));
 
             return (
               <Tooltip

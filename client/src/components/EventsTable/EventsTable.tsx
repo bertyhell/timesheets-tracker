@@ -11,6 +11,7 @@ import type {
 } from '../../generated/api/types.gen';
 
 import { formatDuration } from '../../helpers/format-duration';
+import { appendToSearchTerm, matchesSearch } from '../../helpers/matches-search';
 import { searchTermAtom } from '../../store/store';
 import { contextMenuIcons } from '../ContextMenu/context-menu-icons';
 import { ContextMenu } from '../ContextMenu/ContextMenu';
@@ -191,7 +192,7 @@ export function EventsTable({
   onCreateTagFromEvent,
   onCreateAutoTagRuleFromEvent,
 }: EventsTableProps) {
-  const [searchTerm] = useAtom(searchTermAtom);
+  const [searchTerm, setSearchTerm] = useAtom(searchTermAtom);
   const [selectedKeys, setSelectedKeys] = useState<Set<string>>(new Set());
   const [lastClickedIndex, setLastClickedIndex] = useState<number | null>(null);
   const [contextMenu, setContextMenu] = useState<ContextMenuState | null>(null);
@@ -207,9 +208,8 @@ export function EventsTable({
     : null;
 
   const sortedItems = useMemo(() => {
-    const lowerSearch = searchTerm.toLowerCase();
-    const filtered = lowerSearch
-      ? events.filter((e) => JSON.stringify(e).toLowerCase().includes(lowerSearch))
+    const filtered = searchTerm.trim()
+      ? events.filter((e) => matchesSearch(e, searchTerm))
       : events;
 
     return orderBy(
@@ -387,6 +387,14 @@ export function EventsTable({
                 className={isSelected ? 'is-selected' : undefined}
                 onClick={(e) => handleRowClick(e, event.id, virtualRow.index)}
                 onContextMenu={(e) => handleRowContextMenu(e, event.id)}
+                onDoubleClick={() => {
+                  // The first dynamic column holds the row's main text (program, tag, ticket...)
+                  const mainColumn = columns.find((col) => !FIXED_COLUMNS.includes(col));
+                  if (!mainColumn) return;
+                  setSearchTerm((current) =>
+                    appendToSearchTerm(current, getCellValue(event, mainColumn.id))
+                  );
+                }}
               >
                 <td style={{ padding: '0 0 0 8px' }}>
                   <span

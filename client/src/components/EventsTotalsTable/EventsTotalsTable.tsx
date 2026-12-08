@@ -22,6 +22,7 @@ import {
   type WebsiteEventInfoDto,
 } from '../../generated/api/types.gen';
 import { formatDuration } from '../../helpers/format-duration';
+import { appendToSearchTerm, matchesSearch } from '../../helpers/matches-search';
 import { searchTermAtom } from '../../store/store';
 import { contextMenuIcons } from '../ContextMenu/context-menu-icons';
 import { ContextMenu } from '../ContextMenu/ContextMenu';
@@ -102,7 +103,7 @@ export function EventsTotalsTable({
   className,
   onEditTag,
 }: EventsTotalsTableProps) {
-  const [searchTerm] = useAtom(searchTermAtom);
+  const [searchTerm, setSearchTerm] = useAtom(searchTermAtom);
   const [selectedKey, setSelectedKey] = useState<string | null>(null);
   const [contextMenu, setContextMenu] = useState<ContextMenuState | null>(null);
   const [sortDescriptor, setSortDescriptor] = useState<SortDescriptor>({
@@ -113,9 +114,8 @@ export function EventsTotalsTable({
   const parentRef = useRef<HTMLDivElement>(null);
 
   const sortedTotals: TotalRow[] = useMemo(() => {
-    const lowerSearch = searchTerm.toLowerCase();
-    const filtered = lowerSearch
-      ? events.filter((e) => JSON.stringify(e).toLowerCase().includes(lowerSearch))
+    const filtered = searchTerm.trim()
+      ? events.filter((e) => matchesSearch(e, searchTerm))
       : events;
 
     const map = new Map<string, { durationMs: number; color: string }>();
@@ -251,6 +251,9 @@ export function EventsTotalsTable({
                   className={selectedKey === row.id ? 'is-selected' : undefined}
                   onClick={() => setSelectedKey(row.id)}
                   onContextMenu={(e) => handleRowContextMenu(e, row)}
+                  onDoubleClick={() =>
+                    setSearchTerm((current) => appendToSearchTerm(current, row.category))
+                  }
                 >
                   <td style={{ padding: '0 0 0 8px' }}>
                     <span

@@ -76,6 +76,8 @@ interface TimelineProps {
   onMouseUp: (timelineId: string, posX: number, eventId: string | null) => void;
   onMouseLeave?: () => void;
   selectionPercentages: { start: number; end: number } | null;
+  /** Hides the tag picker above the selection, e.g. while a modal about the selection is open. */
+  isSelectionTooltipHidden?: boolean;
   /**
    * Snap targets as absolute timestamps rather than percentages, so panning and zooming do not
    * rebuild a list that is as long as the event count.
@@ -143,6 +145,7 @@ function Timeline({
   onMouseUp,
   onMouseLeave: onMouseLeaveProp,
   selectionPercentages,
+  isSelectionTooltipHidden,
   snapPointTimesMs,
   hoverPercent,
   onCreateTagName,
@@ -823,6 +826,7 @@ function Timeline({
                 </ul>
               }
               visible={
+                !isSelectionTooltipHidden &&
                 !!selectionPercentages.start &&
                 !!selectionPercentages.end &&
                 !selectedEventIds.length

@@ -1042,6 +1042,7 @@ export const TimelinesViewer: FC<TimelinesViewerProps> = ({
           onMouseUp={handleMouseUp}
           onMouseLeave={handleMouseLeave}
           selectionPercentages={activeSelectionTimeline === timelineInfo.id ? selection : null}
+          isSelectionTooltipHidden={!!pendingRangeDelete}
           snapPointTimesMs={snapPointTimesMs}
           hoverPercent={hoverPercent}
           onCreateTagName={handleCreateTagName}
@@ -1073,6 +1074,7 @@ export const TimelinesViewer: FC<TimelinesViewerProps> = ({
     handleMouseLeave,
     activeSelectionTimeline,
     selection,
+    pendingRangeDelete,
     snapPointTimesMs,
     hoverPercent,
     handleCreateTagName,

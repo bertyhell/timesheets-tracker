@@ -162,3 +162,15 @@ CREATE TABLE IF NOT EXISTS csvExportColumns
     "staticText"  text NOT NULL DEFAULT '',
     "visualOrder" int  NOT NULL
 );
+
+
+-- Entries that are never suggested as a condition when an auto tag rule is created from an event.
+-- They have no effect on which activity existing rules match.
+CREATE TABLE IF NOT EXISTS autoTagBlacklist
+(
+    "id"        text NOT NULL PRIMARY KEY,
+    "variable"  text NOT NULL,
+    "operator"  text NOT NULL,
+    "value"     text NOT NULL,
+    "createdAt" text NOT NULL
+);

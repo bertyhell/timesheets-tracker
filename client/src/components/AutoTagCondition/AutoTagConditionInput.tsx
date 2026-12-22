@@ -13,6 +13,7 @@ import {
   conditionVariableLabel,
   isRegexOperator,
 } from './conditionLabels';
+import { ConditionMenu } from './ConditionMenu';
 
 const PRIMARY = '#7c3aed';
 const PRIMARY_LIGHT = '#ede9fe';
@@ -72,6 +73,8 @@ interface AutoTagConditionInputProps {
   ) => void;
   onDelete: (index: number) => void;
   showDelete: boolean;
+  /** Adds a "⋯" menu to the row with the option to blacklist its value. */
+  onBlacklist?: () => void;
 }
 
 /** Column titles above the rows; shares its grid with the rows so the columns line up. */
@@ -97,6 +100,7 @@ function AutoTagConditionInput({
   onChange,
   onDelete,
   showDelete,
+  onBlacklist,
 }: AutoTagConditionInputProps) {
   const regexCheck = React.useMemo(
     () => (isRegexOperator(operator) ? checkRegex(value) : null),
@@ -200,6 +204,7 @@ function AutoTagConditionInput({
             <Trash2Icon size={15} />
           </button>
         )}
+        {onBlacklist && <ConditionMenu onBlacklist={onBlacklist} />}
       </div>
     </div>
   );

@@ -1,4 +1,4 @@
-import { ArrowDownUp, Bot, Database, Plug, RefreshCw, Zap } from 'lucide-react';
+import { ArrowDownUp, Ban, Bot, Database, Plug, RefreshCw, Zap } from 'lucide-react';
 import React from 'react';
 import { NavLink, Outlet } from 'react-router-dom';
 
@@ -7,6 +7,7 @@ import './SettingsPage.css';
 const NAV_ITEMS = [
   { to: '/settings/general', label: 'Database', icon: Database },
   { to: '/settings/auto-tags', label: 'Auto tags', icon: Zap },
+  { to: '/settings/auto-tag-blacklist', label: 'Auto tag blacklist', icon: Ban },
   { to: '/settings/integrations', label: 'Integrations', icon: Plug },
   { to: '/settings/backup', label: 'Import & export', icon: ArrowDownUp },
   { to: '/settings/ai-assistant', label: 'AI assistant', icon: Bot },

@@ -1,0 +1,87 @@
+.p-auto-tag-blacklist__list {
+  border: 1px solid var(--gray-100);
+  border-radius: 8px;
+  overflow: hidden;
+}
+
+.p-auto-tag-blacklist__grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 2fr) 150px;
+  gap: 0.625rem;
+  align-items: center;
+}
+
+.p-auto-tag-blacklist__header {
+  padding: 0.5625rem 0.75rem;
+  background-color: #f9fafb;
+
+  span {
+    font-size: 0.6875rem;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--gray-700);
+  }
+}
+
+.p-auto-tag-blacklist__row {
+  padding: 0.5rem 0.75rem;
+  border-top: 1px solid #f3f4f6;
+  background-color: white;
+  font-size: 0.875rem;
+}
+
+.p-auto-tag-blacklist__row .c-input {
+  height: 36px;
+  padding: 0 0.625rem;
+  border-color: var(--gray-100);
+  border-radius: 8px;
+  background-color: white;
+}
+
+.p-auto-tag-blacklist__row .c-input--invalid {
+  border-color: #fca5a5;
+}
+
+.p-auto-tag-blacklist__value {
+  overflow-wrap: anywhere;
+}
+
+.p-auto-tag-blacklist__actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.25rem;
+}
+
+.p-auto-tag-blacklist__icon-button {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background-color: transparent;
+  color: #9ca3af;
+  cursor: pointer;
+}
+
+.p-auto-tag-blacklist__icon-button:hover,
+.p-auto-tag-blacklist__icon-button:focus-visible {
+  background-color: #f3f4f6;
+  color: var(--gray-700);
+}
+
+.p-auto-tag-blacklist__icon-button--danger:hover,
+.p-auto-tag-blacklist__icon-button--danger:focus-visible {
+  background-color: #fef2f2;
+  color: #dc2626;
+}
+
+.p-auto-tag-blacklist__empty {
+  padding: 1.25rem 0.75rem;
+  border-top: 1px solid #f3f4f6;
+  background-color: white;
+  font-size: 0.85em;
+  color: var(--gray-500);
+  text-align: center;
+}

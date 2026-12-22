@@ -1,5 +1,5 @@
 import './EditAutoTagModal.css';
-import { useMutation, useQuery } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   addMonths,
   addWeeks,
@@ -33,10 +33,14 @@ import type {
   CreateAutoTagDto,
   TagNameDto,
   UpdateAutoTagsDto,
+  UpsertAutoTagBlacklistEntryDto,
 } from '../../generated/api/types.gen';
 
 import { ROUTE_PARTS } from '../../App';
 import {
+  autoTagBlacklistControllerCreateMutation,
+  autoTagBlacklistControllerFindAllOptions,
+  autoTagBlacklistControllerFindAllQueryKey,
   autoTagsControllerCountOptions,
   autoTagsControllerCreateMutation,
   autoTagsControllerDeleteMutation,
@@ -44,6 +48,7 @@ import {
   autoTagsControllerUpdateMutation,
   tagNamesControllerCreateMutation,
 } from '../../generated/api/@tanstack/react-query.gen';
+import { isBlacklisted } from '../../helpers/auto-tag-blacklist';
 import {
   type AutoTag,
   type AutoTagCondition,
@@ -217,6 +222,7 @@ export function EditAutoTagModal() {
   const { id } = useParams();
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
+  const queryClient = useQueryClient();
   const [name, setName] = useState<string>('');
   const [selectedTagName, setSelectedTagName] = useState<TagName | null>(null);
   const [priority, setPriority] = useState<number>(0);
@@ -224,13 +230,10 @@ export function EditAutoTagModal() {
   // own: neither the count arriving late nor a re-render may overwrite what the user typed.
   const priorityInitialized = useRef(false);
 
-  const prefillConditions = parsePrefillConditions(!id ? searchParams.get('conditions') : null);
-
-  const [conditions, setConditions] = useState<AutoTagCondition[]>(
-    prefillConditions.length
-      ? [...prefillConditions, NEW_CONDITION]
-      : [NEW_CONDITION, NEW_CONDITION]
-  );
+  const [conditions, setConditions] = useState<AutoTagCondition[]>([NEW_CONDITION, NEW_CONDITION]);
+  // The suggested conditions are filled in once, as soon as the blacklist to filter them is known.
+  const [prefillApplied, setPrefillApplied] = useState<boolean>(false);
+  const [hiddenSuggestionCount, setHiddenSuggestionCount] = useState<number>(0);
   const [userModifiedName, setUserModifiedName] = useState<boolean>(false);
   // '' means "no bound": the auto tag is active indefinitely on that side.
   const [activeFrom, setActiveFrom] = useState<string>('');
@@ -251,6 +254,28 @@ export function EditAutoTagModal() {
     enabled: !!id,
   });
   const autoTag = autoTagResponse as AutoTag;
+  const { data: blacklist, isFetching: isFetchingBlacklist } = useQuery({
+    ...autoTagBlacklistControllerFindAllOptions(),
+    enabled: !id,
+    // Without a blacklist the suggestions are shown unfiltered, which beats waiting for retries.
+    retry: false,
+  });
+  const { mutateAsync: createBlacklistEntry } = useMutation({
+    ...autoTagBlacklistControllerCreateMutation(),
+  });
+
+  // Waits for the refetch rather than using cached entries, which may predate a change made on the
+  // settings page. Done while rendering so the rows never show up unfiltered first.
+  if (!id && !prefillApplied && !isFetchingBlacklist) {
+    setPrefillApplied(true);
+    const suggestions = parsePrefillConditions(searchParams.get('conditions'));
+    const allowed = suggestions.filter((condition) => !isBlacklisted(condition, blacklist ?? []));
+    setHiddenSuggestionCount(suggestions.length - allowed.length);
+    if (allowed.length) {
+      setConditions([...allowed, NEW_CONDITION]);
+    }
+  }
+
   const { mutateAsync: createAutoTag } = useMutation({
     ...autoTagsControllerCreateMutation(),
   });
@@ -321,6 +346,37 @@ export function EditAutoTagModal() {
     const newConditions = cloneDeep(conditions);
     newConditions.splice(conditionIndex, 1);
     setConditions(newConditions);
+  };
+
+  const handleBlacklistCondition = async (condition: AutoTagCondition) => {
+    if (!condition.variable) {
+      return;
+    }
+    // "Contains" is merely the default of a suggested row. Taking it over would blacklist more
+    // than the entry that was clicked, so only a deliberately chosen regex is kept.
+    const entry: UpsertAutoTagBlacklistEntryDto = {
+      variable: condition.variable,
+      operator:
+        condition.operator === ConditionOperator.matchesRegex
+          ? ConditionOperator.matchesRegex
+          : ConditionOperator.isExact,
+      value: condition.value,
+    };
+    try {
+      await createBlacklistEntry({ body: entry });
+    } catch (err: any) {
+      toast(err?.message ?? 'Failed to blacklist this entry', { type: 'error' });
+      return;
+    }
+    setConditions((current) =>
+      current.filter(
+        (other) => other !== condition && !(other.value && isBlacklisted(other, [entry]))
+      )
+    );
+    await queryClient.invalidateQueries({ queryKey: autoTagBlacklistControllerFindAllQueryKey() });
+    toast(`Blacklisted ${conditionVariableLabel(condition.variable)} “${entry.value}”`, {
+      type: 'success',
+    });
   };
 
   const handleAddCondition = () => setConditions([...conditions, { ...NEW_CONDITION }]);
@@ -697,6 +753,7 @@ export function EditAutoTagModal() {
                 {filledConditionCount === 0
                   ? 'None yet'
                   : `${filledConditionCount} condition${filledConditionCount === 1 ? '' : 's'}`}
+                {hiddenSuggestionCount > 0 && ` · ${hiddenSuggestionCount} hidden by the blacklist`}
               </span>
             </div>
             <Button
@@ -724,6 +781,11 @@ export function EditAutoTagModal() {
                   }
                   onDelete={handleDeleteCondition}
                   showDelete={conditions.length > 1}
+                  onBlacklist={
+                    !id && condition.variable && condition.value.trim()
+                      ? () => handleBlacklistCondition(condition)
+                      : undefined
+                  }
                 ></AutoTagConditionInput>
               ))}
           </div>

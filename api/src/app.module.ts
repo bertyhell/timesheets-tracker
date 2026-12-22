@@ -8,6 +8,7 @@ import { ActiveStatesModule } from './active-states/active-states.module';
 import { AppController } from './app.controller';
 import { AppService } from './app.service';
 import { AutoNotesModule } from './auto-notes/auto-notes.module';
+import { AutoTagBlacklistModule } from './auto-tag-blacklist/auto-tag-blacklist.module';
 import { AutoTagsModule } from './auto-tags/auto-tags.module';
 import { CalendarsModule } from './calendars/calendars.module';
 import { CsvExportModule } from './csv-export/csv-export.module';
@@ -46,6 +47,7 @@ logger.info('client folder: ' + clientDistFolder);
     TagsModule,
     TagNamesModule,
     AutoTagsModule,
+    AutoTagBlacklistModule,
     WebsitesModule,
     AutoNotesModule,
     CalendarsModule,

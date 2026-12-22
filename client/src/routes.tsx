@@ -13,6 +13,7 @@ import { OverviewsPage } from './views/OverviewsPage/OverviewsPage';
 import { OverviewView } from './views/OverviewsPage/OverviewView/OverviewView';
 import { DEFAULT_REPORT_ID } from './views/OverviewsPage/reports/report-catalog';
 import { AiAssistantPage } from './views/settings/AiAssistantPage/AiAssistantPage';
+import { AutoTagBlacklistPage } from './views/settings/AutoTagBlacklistPage/AutoTagBlacklistPage';
 import { AutoTagsPage } from './views/settings/AutoTagsPage/AutoTagsPage';
 import { AutoTagsSettingsPage } from './views/settings/AutoTagsSettingsPage/AutoTagsSettingsPage';
 import { BackupSettingsPage } from './views/settings/BackupSettingsPage/BackupSettingsPage';
@@ -92,6 +93,10 @@ export const routes: RouteObject[] = [
           {
             path: ROUTE_PARTS.autoTags,
             element: <AutoTagsSettingsPage />,
+          },
+          {
+            path: ROUTE_PARTS.autoTagBlacklist,
+            element: <AutoTagBlacklistPage />,
           },
           {
             path: ROUTE_PARTS.integrations,

@@ -16,6 +16,7 @@ export enum ROUTE_PARTS {
   timelines = 'timelines',
   autoTagRules = 'auto-tag-rules',
   autoTags = 'auto-tags',
+  autoTagBlacklist = 'auto-tag-blacklist',
   tagNames = 'tag-names',
   notes = 'notes',
   calendars = 'calendars',

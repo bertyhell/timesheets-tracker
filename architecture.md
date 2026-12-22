@@ -14,6 +14,7 @@ flowchart TB
     subgraph FSETTINGSGRP["Settings"]
       FSETTINGS["SettingsPage"]
       FGENERAL["GeneralSettingsPage<br/>Move/SwitchDatabaseModal"]
+      FBLACKLIST["AutoTagBlacklistPage"]
       FINTEGR["IntegrationsPage"]
       FPRODUCTIVE["ProductiveSettingsPage"]
       FEXCELCSV["ExcelCsvSettingsPage"]
@@ -41,6 +42,7 @@ flowchart TB
     BTAGS["TagsModule"]
     BTAGNAMES["TagNamesModule"]
     BAUTOTAGS["AutoTagsModule"]
+    BAUTOTAGBLACKLIST["AutoTagBlacklistModule"]
     BWEBSITES["WebsitesModule"]
     BAUTONOTES["AutoNotesModule"]
     BCALENDARS["CalendarsModule"]
@@ -67,6 +69,7 @@ flowchart TB
   FAPP --> FTAGNAMES
   FAPP --> FNOTES
   FSETTINGS --> FGENERAL
+  FSETTINGS --> FBLACKLIST
   FSETTINGS --> FINTEGR
   FINTEGR --> FPRODUCTIVE
   FINTEGR --> FEXCELCSV
@@ -82,6 +85,8 @@ flowchart TB
   FEXCELCSV -->|REST| BCSVEXPORT
   FMTIMELINES -->|REST| BTIMELINES
   FAUTOTAGS -->|REST| BAUTOTAGS
+  FAUTOTAGS -->|REST| BAUTOTAGBLACKLIST
+  FBLACKLIST -->|REST| BAUTOTAGBLACKLIST
   FTAGNAMES -->|REST| BTAGNAMES
   FNOTES -->|REST| BAUTONOTES
 
@@ -92,6 +97,7 @@ flowchart TB
   BAPPMOD --> BTAGS
   BAPPMOD --> BTAGNAMES
   BAPPMOD --> BAUTOTAGS
+  BAPPMOD --> BAUTOTAGBLACKLIST
   BAPPMOD --> BWEBSITES
   BAPPMOD --> BAUTONOTES
   BAPPMOD --> BCALENDARS

@@ -1,6 +1,6 @@
 .c-auto-tag-condition-grid {
   display: grid;
-  grid-template-columns: 64px minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.35fr) 36px;
+  grid-template-columns: 64px minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.35fr) 64px;
   gap: 0.625rem;
   align-items: center;
 }
@@ -106,8 +106,10 @@
 .c-auto-tag-condition__actions {
   display: flex;
   justify-content: flex-end;
+  gap: 0.25rem;
 }
 
+.c-auto-tag-condition__menu,
 .c-auto-tag-condition__delete {
   display: grid;
   place-items: center;
@@ -124,4 +126,11 @@
 .c-auto-tag-condition__delete:focus-visible {
   background-color: #fef2f2;
   color: #dc2626;
+}
+
+.c-auto-tag-condition__menu:hover,
+.c-auto-tag-condition__menu:focus-visible,
+.c-auto-tag-condition__menu[aria-expanded='true'] {
+  background-color: #f3f4f6;
+  color: var(--gray-700);
 }

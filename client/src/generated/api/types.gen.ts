@@ -403,6 +403,40 @@ export type SwitchDatabaseDto = {
     path: string;
 };
 
+export type AutoTagBlacklistEntryDto = {
+    /**
+     * Field the entry applies to. anyVariable applies to every field
+     */
+    variable: string;
+    /**
+     * How the value is compared with a suggested condition
+     */
+    operator: 'contains' | 'isExact' | 'matchesRegex';
+    /**
+     * Text or regex that a suggested condition must not match
+     */
+    value: string;
+    /**
+     * Uuid of the blacklist entry
+     */
+    id: string;
+};
+
+export type UpsertAutoTagBlacklistEntryDto = {
+    /**
+     * Field the entry applies to. anyVariable applies to every field
+     */
+    variable: string;
+    /**
+     * How the value is compared with a suggested condition
+     */
+    operator: 'contains' | 'isExact' | 'matchesRegex';
+    /**
+     * Text or regex that a suggested condition must not match
+     */
+    value: string;
+};
+
 export type CreateWebsiteDto = {
     /**
      * Title of the webpage that is open
@@ -1592,6 +1626,23 @@ export type ActiveStatesControllerFindOneResponses = {
     200: unknown;
 };
 
+export type TagsControllerRemoveRangeData = {
+    body?: never;
+    path?: never;
+    query: {
+        startedAt: string;
+        endedAt: string;
+    };
+    url: '/api/tags';
+};
+
+export type TagsControllerRemoveRangeResponses = {
+    /**
+     * Delete the tags in a time range: tags inside it are deleted, tags partly inside it are shortened
+     */
+    200: unknown;
+};
+
 export type TagsControllerFindAllData = {
     body?: never;
     path?: never;
@@ -2046,6 +2097,69 @@ export type SettingsControllerOpenDatabaseFolderData = {
 export type SettingsControllerOpenDatabaseFolderResponses = {
     201: unknown;
 };
+
+export type AutoTagBlacklistControllerFindAllData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/auto-tag-blacklist';
+};
+
+export type AutoTagBlacklistControllerFindAllResponses = {
+    /**
+     * Get all blacklist entries, newest first
+     */
+    200: Array<AutoTagBlacklistEntryDto>;
+};
+
+export type AutoTagBlacklistControllerFindAllResponse = AutoTagBlacklistControllerFindAllResponses[keyof AutoTagBlacklistControllerFindAllResponses];
+
+export type AutoTagBlacklistControllerCreateData = {
+    body: UpsertAutoTagBlacklistEntryDto;
+    path?: never;
+    query?: never;
+    url: '/api/auto-tag-blacklist';
+};
+
+export type AutoTagBlacklistControllerCreateResponses = {
+    /**
+     * Create a blacklist entry
+     */
+    200: AutoTagBlacklistEntryDto;
+};
+
+export type AutoTagBlacklistControllerCreateResponse = AutoTagBlacklistControllerCreateResponses[keyof AutoTagBlacklistControllerCreateResponses];
+
+export type AutoTagBlacklistControllerRemoveData = {
+    body?: never;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/auto-tag-blacklist/{id}';
+};
+
+export type AutoTagBlacklistControllerRemoveResponses = {
+    200: unknown;
+};
+
+export type AutoTagBlacklistControllerUpdateData = {
+    body: UpsertAutoTagBlacklistEntryDto;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/auto-tag-blacklist/{id}';
+};
+
+export type AutoTagBlacklistControllerUpdateResponses = {
+    /**
+     * Update a blacklist entry
+     */
+    200: AutoTagBlacklistEntryDto;
+};
+
+export type AutoTagBlacklistControllerUpdateResponse = AutoTagBlacklistControllerUpdateResponses[keyof AutoTagBlacklistControllerUpdateResponses];
 
 export type WebsitesControllerDeleteData = {
     body?: never;

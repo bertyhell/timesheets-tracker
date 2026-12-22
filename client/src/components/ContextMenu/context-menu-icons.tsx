@@ -1,4 +1,5 @@
 import {
+  Ban,
   Copy,
   Download,
   Pencil,
@@ -25,5 +26,6 @@ export const contextMenuIcons = {
   export: <Download size={ICON_SIZE} color="#9333ea" />,
   refresh: <RefreshCw size={ICON_SIZE} color="#ea580c" />,
   copy: <Copy size={ICON_SIZE} color="#d97706" />,
+  blacklist: <Ban size={ICON_SIZE} color="#dc2626" />,
   duration: <Timer size={ICON_SIZE} color="#d97706" />,
 };

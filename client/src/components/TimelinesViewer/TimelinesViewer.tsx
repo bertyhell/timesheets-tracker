@@ -156,19 +156,8 @@ export const TimelinesViewer: FC<TimelinesViewerProps> = ({
     () => selectedTimelineAndEvent?.selectedEventIds ?? [],
     [selectedTimelineAndEvent?.selectedEventIds]
   );
-  const eventBounds = useMemo(() => {
-    const firstEvent = minBy(allEvents || [], (event: TimelineEventDto) =>
-      new Date(event.startedAt).getTime()
-    );
-    const lastEvent = maxBy(allEvents || [], (event: TimelineEventDto) =>
-      new Date(event.endedAt).getTime()
-    );
-    if (!firstEvent || !lastEvent) return null;
-    return { start: parseISO(firstEvent.startedAt), end: parseISO(lastEvent.endedAt) };
-  }, [allEvents]);
-
-  // Bounds used by "zoom to fit events": all-day events span the whole day and
-  // would make the fit useless, so they are ignored here.
+  // Bounds used by the initial auto-zoom and by "zoom to fit events": all-day events span the
+  // whole day (or several) and would make the fit useless, so they are ignored here.
   const timedEventBounds = useMemo(() => {
     const timedEvents = (allEvents || []).filter(
       (event: TimelineEventDto) => !(event.info as CalendarEventInfoDto)?.allDay
@@ -182,14 +171,6 @@ export const TimelinesViewer: FC<TimelinesViewerProps> = ({
     if (!firstEvent || !lastEvent) return null;
     return { start: parseISO(firstEvent.startedAt), end: parseISO(lastEvent.endedAt) };
   }, [allEvents]);
-
-  const { minTime, maxTime } = useMemo(
-    () => ({
-      minTime: eventBounds ? subHours(eventBounds.start, 1) : startOfDay(new Date()),
-      maxTime: eventBounds ? addHours(eventBounds.end, 1) : endOfDay(viewDate),
-    }),
-    [eventBounds, viewDate]
-  );
 
   const [now, setNow] = useState(() => new Date());
   useEffect(() => {
@@ -207,7 +188,7 @@ export const TimelinesViewer: FC<TimelinesViewerProps> = ({
   const dayEnd = useMemo(() => endOfDay(viewDate), [viewDate]);
   const dayWindowMs = useMemo(() => differenceInMilliseconds(dayEnd, dayStart), [dayStart, dayEnd]);
 
-  // Zoom/pan state: fractions [0,1] of the full minTime–maxTime window
+  // Zoom/pan state: fractions [0,1] of the full day
   const [viewStart, setViewStart] = useState(DEFAULT_VIEW_START);
   const [viewEnd, setViewEnd] = useState(DEFAULT_VIEW_END);
 
@@ -299,19 +280,20 @@ export const TimelinesViewer: FC<TimelinesViewerProps> = ({
 
   // Auto-zoom to the event range the first time events load for a date
   useEffect(() => {
-    const hasEvents = timelinesWithEvents?.some((t) => t.events && t.events.length > 0);
-    if (!hasEvents) return;
+    if (!timedEventBounds) return;
     const dateKey = viewDate.toISOString().slice(0, 10);
     if (initialZoomSetForDate.current === dateKey) return;
     initialZoomSetForDate.current = dateKey;
     // Keep the default 8:00-19:00 window, widened when events fall outside it
+    const paddedStart = subHours(timedEventBounds.start, 1);
+    const paddedEnd = addHours(timedEventBounds.end, 1);
     const newStart = Math.max(
       0,
-      Math.min(DEFAULT_VIEW_START, differenceInMilliseconds(minTime, dayStart) / dayWindowMs)
+      Math.min(DEFAULT_VIEW_START, differenceInMilliseconds(paddedStart, dayStart) / dayWindowMs)
     );
     const newEnd = Math.min(
       1,
-      Math.max(DEFAULT_VIEW_END, differenceInMilliseconds(maxTime, dayStart) / dayWindowMs)
+      Math.max(DEFAULT_VIEW_END, differenceInMilliseconds(paddedEnd, dayStart) / dayWindowMs)
     );
     if (newStart < newEnd) setZoom(newStart, newEnd);
   }, [timelinesWithEvents]);
@@ -1130,7 +1112,7 @@ export const TimelinesViewer: FC<TimelinesViewerProps> = ({
             <button
               className="c-timeline-controls__btn"
               onClick={handleZoomToFitEvents}
-              disabled={!eventBounds}
+              disabled={!timedEventBounds}
               title="Zoom to fit events"
               aria-label="Zoom to fit events"
             >

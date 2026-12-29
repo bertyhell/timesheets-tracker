@@ -575,7 +575,11 @@ function Timeline({
             // A bar thinner than a pixel would not show up at all, so it is nudged up to one
             const width = Math.max(widthPercent, minWidthPercent) + '%';
             const pixelWidth = (widthPercent / 100) * trackWidth;
-            const isNarrow = pixelWidth <= 40;
+            // How much of the bar falls outside the window on either side. The label is kept inside
+            // the visible part, so a bar that started earlier still shows it at the left edge.
+            const hiddenLeftPx = (Math.max(0, -effectiveLeft) / 100) * trackWidth;
+            const hiddenRightPx = (Math.max(0, effectiveRight - 100) / 100) * trackWidth;
+            const isNarrow = pixelWidth - hiddenLeftPx - hiddenRightPx <= 40;
 
             const { label, color, textColor, timeRange } = event;
             const isTagTimeline = timelineInfo.timelineType === TimelineType.Tag && !!onTagResized;
@@ -761,7 +765,10 @@ function Timeline({
                   onContextMenu={(e) => handleContextMenu(e, event.id)}
                 >
                   {!isNarrow && (
-                    <div className="c-timeline__event-content">
+                    <div
+                      className="c-timeline__event-content"
+                      style={{ marginLeft: hiddenLeftPx, marginRight: hiddenRightPx }}
+                    >
                       <span className="c-timeline__event-label" style={{ color: textColor }}>
                         {label}
                       </span>

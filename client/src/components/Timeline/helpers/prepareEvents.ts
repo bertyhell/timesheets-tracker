@@ -1,6 +1,10 @@
 import { parseISO } from 'date-fns';
 
-import type { TimelineDto, TimelineEventDto } from '../../../generated/api/types.gen';
+import type {
+  CalendarEventInfoDto,
+  TimelineDto,
+  TimelineEventDto,
+} from '../../../generated/api/types.gen';
 
 import { getColorForEvent, getDarkerTextColor } from './getColorForEvent';
 import { getEventLabel } from './getEventLabel';
@@ -20,7 +24,7 @@ export interface PreparedEvent extends TimelineEventDto {
   color: string;
   /** Readable-on-the-bar variant of `color`, used for the label text. */
   textColor: string;
-  /** "HH:mm - HH:mm", shown next to the label on wide bars. */
+  /** "HH:mm - HH:mm", or "All day" for all-day events. Shown under the label on wide bars. */
   timeRange: string;
   /** Lowercased haystack for the search dimming, so that check is a plain substring test. */
   haystack: string;
@@ -60,7 +64,9 @@ export function prepareEvents(
       label: getEventLabel(timelineInfo, event),
       color,
       textColor: getDarkerTextColor(color),
-      timeRange: formatTimeRange(startMs, endMs),
+      timeRange: (event.info as CalendarEventInfoDto)?.allDay
+        ? 'All day'
+        : formatTimeRange(startMs, endMs),
       haystack: JSON.stringify(event).toLowerCase(),
     };
   });
